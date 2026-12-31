@@ -19,7 +19,10 @@ services:
     java_version: 17
     aliases: [orders-api]
     repository_path: ../repositories/orders
+    # Arreglos relativos a repository_path; también se admiten rutas absolutas.
     # Al omitir source_roots se buscan módulos Java automáticamente.
+    # Al omitir bytecode_roots se usa target/classes.
+    # Usa [] para no configurar ninguna raíz; no uses null ni rutas vacías.
     # source_roots: [orders-api/src/main/java, orders-core/src/main/java]
     # bytecode_roots: [orders-api/target/classes, orders-core/target/classes]
     environments:

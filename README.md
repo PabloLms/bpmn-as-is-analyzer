@@ -167,8 +167,8 @@ El analizador busca en la raíz de la carpeta configurada archivos `.yml`, `.yam
 | `service_id`, `display_name` | ID único y estable para las referencias, y nombre que se muestra en la GUI. Ambos sirven para buscar el YAML. |
 | `aliases` | Nombres alternativos, por ejemplo `[products-api, productos-api]`, para identificar el mismo servicio en telemetría, clientes o configuración. |
 | `description`, `java_version` | Descripción funcional y versión Java declarada, por ejemplo `17`. La versión es informativa. El JDK se elige en el sistema. |
-| `source_roots` | Directorios con fuentes Java, relativos al servicio. Al omitirlos el analizador busca los módulos con `src/main/java`. |
-| `bytecode_roots` | Carpetas con clases ya compiladas, por ejemplo `[Productos-boot/target/classes]`. Opcional para análisis de fuentes. |
+| `source_roots` | Arreglo de directorios con fuentes Java, relativos al servicio o absolutos. Al omitirlo se buscan módulos con `src/main/java`. |
+| `bytecode_roots` | Arreglo de carpetas con clases ya compiladas, relativas al servicio o absolutas, por ejemplo `[Productos-boot/target/classes]`. Al omitirlo se usa `target/classes`. |
 | `environments` | Entornos disponibles en la GUI. Incluye al menos uno por servicio. |
 | `profiles` | Perfiles Spring que se suponen activos, por ejemplo `[dev]`. Si se omite, se consulta `spring.profiles.active` donde esté disponible. El perfil por sí solo no selecciona una carpeta. |
 | `configuration_repository_id` | ID de una configuración declarada para ese mismo entorno. La sola existencia de `configuration_repositories` no establece el vínculo. |
@@ -176,7 +176,7 @@ El analizador busca en la raíz de la carpeta configurada archivos `.yml`, `.yam
 | `classpath_entries`, `classpath_file` | Rutas a dependencias Java o a un archivo con el classpath. Úsalos para análisis de bytecode con dependencias ya disponibles. |
 | `feign_overrides` | Mapeo manual confirmado de nombre o `contextId` Feign a un `service_id` existente, por ejemplo `{userClient: users}` en el servicio que llama a Productos. |
 
-Puedes omitir listas vacías, mapas vacíos y campos opcionales con `null`. Al guardar, pulsa **Recargar YAML** y revisa el entorno en **Configuración → Repositorios**. Para verificar el archivo utilizado en un análisis, consulta las referencias de configuración del caso. Evita guardar credenciales en el catálogo.
+Puedes omitir campos opcionales vacíos o con `null`, salvo que `source_roots: []` o `bytecode_roots: []` desactiva esas raíces y no equivale a omitirlas. Esos dos campos no aceptan `null` ni rutas vacías. Los identificadores, nombres visibles y rutas obligatorios tampoco pueden estar vacíos. En Windows, usa rutas nativas entre comillas simples, por ejemplo `'C:\proyectos\Productos'`, o rutas relativas con `/`. Al guardar, pulsa **Recargar YAML** y revisa el entorno en **Configuración → Repositorios**. Para verificar el archivo utilizado en un análisis, consulta las referencias de configuración del caso. Evita guardar credenciales en el catálogo.
 
 ### Seguridad antes de compartir
 

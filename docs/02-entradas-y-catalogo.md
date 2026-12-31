@@ -34,6 +34,14 @@ La GUI copia [la plantilla](../config/microservices.example.yaml) si falta el ca
 
 La colección `configuration_repositories` guarda por separado cada repositorio de configuración, su entorno y su ruta local.
 
+Los campos `service_id`, `display_name` y `repository_path` de cada servicio son obligatorios y no pueden estar vacíos. También lo son `repository_id`, `environment` y `repository_path` de cada repositorio de configuración. Se pueden omitir campos opcionales sin valor.
+
+`source_roots` y `bytecode_roots` son arreglos de rutas relativas a `repository_path` o rutas absolutas. Si se omite `source_roots`, se descubren módulos Java y, si no se encuentran, se usa `src/main/java`; si se omite `bytecode_roots`, se usa `target/classes`. Una lista explícita `[]` desactiva las raíces correspondientes y no equivale a omitir el campo. No se admiten `null` ni elementos vacíos en estos arreglos. Al guardar mediante el catálogo, las raíces dentro del repositorio se escriben como rutas relativas y se omiten valores opcionales predeterminados.
+
+En Windows se admiten rutas nativas, por ejemplo `repository_path: 'C:\proyectos\Pedidos'`; usa comillas simples con barras invertidas en YAML. Las rutas relativas con `/` funcionan tanto en Windows como en Linux. Una ruta absoluta debe corresponder al sistema operativo donde se ejecuta el analizador.
+
+Para verificar la carga y el guardado con rutas del sistema anfitrión, ejecuta `python -m pytest -q engine/tests/unit/test_catalog_paths.py` en Linux y en Windows. El caso específico de rutas nativas de Windows se omite en otros sistemas.
+
 No guardes secretos, tokens ni contraseñas en el catálogo. Los archivos de configuración se leen en la ruta local seleccionada; el manifiesto registra referencia y hash, no sus valores.
 
 ## Cómo se asocia el YAML de config a un microservicio

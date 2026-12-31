@@ -5,9 +5,22 @@ import re
 from pathlib import Path
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 SOURCE_SCAN_EXCLUSIONS = {".git", ".idea", ".gradle", ".venv", "target", "build", "out", "node_modules"}
+
+
+def _reject_blank(value: object) -> object:
+    if isinstance(value, str) and not value.strip():
+        raise ValueError("Value must not be blank")
+    return value
+
+
+def _reject_blank_paths(value: object) -> object:
+    if isinstance(value, list):
+        for item in value:
+            _reject_blank(item)
+    return value
 
 
 def _discover_java_source_roots(repository: Path) -> list[Path]:
@@ -33,6 +46,9 @@ class EnvironmentConfig(BaseModel):
     configuration_repository_id: str | None = None
     feign_overrides: dict[str, str] = Field(default_factory=dict)
 
+    _validate_paths = field_validator("config_files", "classpath_entries", mode="before")(_reject_blank_paths)
+    _validate_classpath_file = field_validator("classpath_file", mode="before")(_reject_blank)
+
 
 class MicroserviceConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -47,6 +63,9 @@ class MicroserviceConfig(BaseModel):
     bytecode_roots: list[Path] = Field(default_factory=lambda: [Path("target/classes")])
     environments: dict[str, EnvironmentConfig] = Field(default_factory=dict)
 
+    _validate_required = field_validator("service_id", "display_name", "repository_path", mode="before")(_reject_blank)
+    _validate_roots = field_validator("source_roots", "bytecode_roots", mode="before")(_reject_blank_paths)
+
 
 class ConfigurationRepository(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -54,6 +73,8 @@ class ConfigurationRepository(BaseModel):
     repository_id: str
     environment: str
     repository_path: Path
+
+    _validate_required = field_validator("repository_id", "environment", "repository_path", mode="before")(_reject_blank)
 
 
 class MicroserviceCatalog(BaseModel):
@@ -246,7 +267,19 @@ def merge_discovered_catalog(existing: MicroserviceCatalog, discovered: Microser
 def save_catalog(catalog: MicroserviceCatalog, path: Path) -> None:
     catalog_path = path.expanduser().resolve()
     catalog_path.parent.mkdir(parents=True, exist_ok=True)
-    catalog_path.write_text(yaml.safe_dump(catalog.model_dump(mode="json"), allow_unicode=True, sort_keys=False), encoding="utf-8")
+    data = catalog.model_dump(mode="json", exclude_none=True, exclude_defaults=True)
+    for service, saved in zip(catalog.services, data.get("services", [])):
+        for field in ("source_roots", "bytecode_roots"):
+            if field not in saved:
+                continue
+            roots = getattr(service, field)
+            saved[field] = [
+                str(root.relative_to(service.repository_path))
+                if root.is_absolute() and service.repository_path.is_absolute() and root.is_relative_to(service.repository_path)
+                else str(root)
+                for root in roots
+            ]
+    catalog_path.write_text(yaml.safe_dump(data, allow_unicode=True, sort_keys=False), encoding="utf-8")
 
 
 def normalize_service_config_name(value: str, environment: str | None = None) -> str:

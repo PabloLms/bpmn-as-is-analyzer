@@ -95,6 +95,7 @@ engine/tests/unit/test_approval_v2.py
 engine/tests/unit/test_bpmn_data.py
 engine/tests/unit/test_bpmn_v2.py
 engine/tests/unit/test_catalog.py
+engine/tests/unit/test_catalog_paths.py
 engine/tests/unit/test_cgr_cache.py
 engine/tests/unit/test_correlation.py
 engine/tests/unit/test_evidence_store.py
