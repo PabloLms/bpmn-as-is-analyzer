@@ -12,6 +12,7 @@ from as_is_analyzer.utils.redaction import redact_sensitive_text
 from .cgr_facts import attribute
 from .java_dispatch import DispatchIndex
 from .spring_dispatch import SpringIndex
+from .java_logging import active_method, log_site
 
 
 CLASS_NODES = {"class_declaration", "interface_declaration", "enum_declaration", "record_declaration"}
@@ -104,7 +105,7 @@ def _own_descendants(node: Node) -> Iterator[Node]:
 
 def analyze_java_graph(target: Path, max_files: int = 10000, *,
                        source_roots: list[Path] | None = None, semantic: bool = False,
-                       profiles: list[str] | None = None) -> dict:
+                       profiles: list[str] | None = None, log_sites: list | None = None) -> dict:
     """Build a static, evidence-linked Java call/control graph without executing code."""
     root = target.resolve()
     if not root.exists():
@@ -254,11 +255,18 @@ def analyze_java_graph(target: Path, max_files: int = 10000, *,
             if is_feign_method:
                 feign_method_ids.append(method_id)
 
+            index_logs = (log_sites is not None and not parsed.root_node.has_error
+                          and active_method(class_node, node, profiles))
             for child in _own_descendants(node):
                 if child.type == "method_invocation":
                     name = _text(child.child_by_field_name("name"))
                     receiver = _text(child.child_by_field_name("object")) or None
                     point = child.child_by_field_name("name").start_point
+                    if (index_logs and name in {"trace", "debug", "info", "warn", "error"}
+                            and (receiver or "").removeprefix("this.").casefold() in {"log", "logger"}):
+                        site = log_site(child, method_id, qualified_class, name)
+                        if site:
+                            log_sites.append(dict(site, source=relative, method=method_name))
                     raw_calls.append({
                         "site_line": point.row + 1,
                         "column": point.column,

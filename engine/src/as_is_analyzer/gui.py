@@ -21,7 +21,7 @@ from as_is_analyzer.cgr_cache import list_registered_indices
 from as_is_analyzer.locations import catalog_file, cases_dir
 from as_is_analyzer.cgr_paths import graph_root
 from as_is_analyzer.microservice_catalog import MicroserviceCatalog
-from as_is_analyzer.project_setup import activate_project, prepare_catalog, project_services
+from as_is_analyzer.project_setup import activate_project, prepare_catalog, prepare_github, project_services
 from as_is_analyzer.locations import project_dir
 from as_is_analyzer.review.agent_case import MODEL, REPORT, paths, report_case, review_case
 from as_is_analyzer.review.approval_v2 import approve_v2, check_review, record_paths, verify_v2
@@ -791,14 +791,63 @@ class ProjectChooser:
             messagebox.showerror("No se pudo preparar el catálogo", str(error), parent=self.root)
 
     def start(self):
+        previous = {key: os.environ.get(key) for key in ("AS_IS_PROJECT_DIR", "CGR_WORK_ROOT")}
         try:
-            activate_project(self.directory())
+            project = activate_project(self.directory())
         except Exception as error:
             self.note.configure(text="Corrige el YAML y vuelve a validar. " + str(error)[:260])
             messagebox.showerror("Proyecto pendiente de configuración", str(error), parent=self.root)
             return
+        try:
+            if not prepare_github(project, self._choose_github):
+                self._restore_environment(previous)
+                return
+        except Exception as error:
+            self._restore_environment(previous)
+            messagebox.showerror("No se pudo preparar .github", str(error), parent=self.root)
+            return
         self.frame.destroy()
         AnalyzerWindow(self.root)
+
+    @staticmethod
+    def _restore_environment(previous):
+        for key, value in previous.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+
+    def _choose_github(self):
+        dialog = tk.Toplevel(self.root)
+        dialog.title("Configuración de agentes")
+        dialog.transient(self.root)
+        dialog.resizable(False, False)
+        content = ttk.Frame(dialog, padding=20)
+        content.pack(fill="both", expand=True)
+        ttk.Label(content, text="La carpeta .github del proyecto es diferente de la del analizador.",
+                  wraplength=480).pack(anchor="w")
+        ttk.Label(content, text="Reemplazar elimina toda la configuración actual de .github, incluidos "
+              "agentes, instrucciones y workflows. Conservarla puede dejar agentes del analizador no disponibles. "
+              "Si recuerdas la decisión, se aplicará también a diferencias futuras.",
+                  wraplength=480, justify="left").pack(anchor="w", pady=(10, 12))
+        remember = tk.BooleanVar(master=dialog, value=False)
+        ttk.Checkbutton(content, text="No volver a preguntar para este proyecto", variable=remember).pack(anchor="w")
+        buttons = ttk.Frame(content)
+        buttons.pack(fill="x", pady=(16, 0))
+        result = []
+
+        def finish(decision):
+            if decision:
+                result.append((decision, remember.get()))
+            dialog.destroy()
+
+        ttk.Button(buttons, text="Cancelar", command=lambda: finish(None)).pack(side="right")
+        ttk.Button(buttons, text="Conservar", command=lambda: finish("keep")).pack(side="right", padx=8)
+        ttk.Button(buttons, text="Reemplazar", command=lambda: finish("replace"), bootstyle="danger").pack(side="right")
+        dialog.protocol("WM_DELETE_WINDOW", lambda: finish(None))
+        dialog.grab_set()
+        self.root.wait_window(dialog)
+        return result[0] if result else None
 
 
 def main() -> None:

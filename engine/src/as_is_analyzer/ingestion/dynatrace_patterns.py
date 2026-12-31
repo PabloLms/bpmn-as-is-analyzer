@@ -259,7 +259,9 @@ def analyze_log_message(
 
     if any(token in low for token in ("soapaction", "soap-env:envelope", "webservicelogger", "handleRequest".casefold(), "handleResponse".casefold())):
         action = re.search(r"SOAPAction:\s*['\"]?([^\s'\"]+)", raw, re.I)
-        event.update({"kind": "soap_exchange", "operation": action.group(1) if action else None})
+        direction = re.search(r"\bhandle(request|response)\b", raw, re.I)
+        event.update({"kind": "soap_exchange", "operation": action.group(1) if action else None,
+                      "direction": direction.group(1).lower() if direction else None})
         event["summary"] = "SOAP request/response observed; XML values omitted"
         return event
 
@@ -277,6 +279,20 @@ def analyze_log_message(
         event["summary"] = "Structured application payload omitted; values require explicit schema extraction"
         return event
 
+    # Keep only the diagnostic category, never the logged argument.
+    for pattern, category in (
+        (r"client[ _-]?ip\s*:", "client_address"),
+        (r"validating\s+[\w.-]+\s*:", "validation_started"),
+        (r"key found (?:correctly|successfully)\b", "key_found"),
+        (r"start the asynchronous process\b", "async_start"),
+        (r"publishing raw json payload\s*:", "publish_prepare"),
+        (r"published successfully\b", "publish_reported"),
+    ):
+        if re.match(pattern, raw.strip(), re.I):
+            event["diagnostic"] = category
+            break
+    if re.search(r"consumer|listener|receiver", logger, re.I):
+        event["consumer_context"] = True
     safe = redact_sensitive_text(raw)
     safe = INLINE_SENSITIVE.sub(r"\1\2[REDACTED]", safe)
     safe = re.sub(r"\b(?:\d{1,3}\.){3}\d{1,3}\b", "[REDACTED_IP]", safe)

@@ -37,11 +37,13 @@ def project_graph(manifest, facts, questions):
         elements = []
         if kind == "scope":
             state = "GROUPED"
-        elif f.get("support_order"):
-            activity = tasks[f["support_order"]]
-            nodes_by_id[activity]["evidence_ids"].append(uid)
-            state, elements = "GROUPED", [activity]
-        elif kind == "gap":
+        elif f.get("support_order") or f.get("support_orders"):
+            for order in f.get("support_orders") or [f["support_order"]]:
+                activity = tasks[order]
+                nodes_by_id[activity]["evidence_ids"].append(uid)
+                elements.append(activity)
+            state = "GROUPED"
+        elif kind in {"gap", "feign_pending", "log_pending"}:
             state = "PENDING"
         else:
             lane = f["lane"]

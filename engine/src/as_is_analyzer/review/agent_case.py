@@ -50,18 +50,83 @@ def report_case(root, templates):
     return candidate, counts
 
 
+def pending_groups(coverage, facts):
+    groups = {}
+    for item in coverage:
+        if item["disposition"] != "PENDING":
+            continue
+        uid = item["evidence_id"]
+        fact = facts.get(uid, {})
+        reason = item.get("reason") or "Pendiente"
+        context = fact.get("service", "Alcance general")
+        category = fact.get("label") if fact.get("kind") in {"log", "feign_pending", "log_pending"} else "Correlación"
+        if fact.get("kind") == "feign_pending":
+            category = "Feign · " + fact["label"].split(" · ")[-1]
+        elif fact.get("kind") == "log_pending":
+            category = ("Java · application_log" if fact.get("label", "").endswith("application_log")
+                        else "Revisar · " + fact["label"].split(" · ")[-1])
+        elif "Hora " in reason or "hora de exportación" in reason:
+            category = "Tiempo"
+        elif "ruta Java" in reason:
+            category = "Código"
+        elif "mensajería" in reason or "Entrega" in reason:
+            category = "Mensajería"
+        elif "HTTP" in reason:
+            category = "HTTP"
+        key = category, reason, context
+        groups.setdefault(key, []).append(uid)
+    for (category, reason, context), ids in groups.items():
+        impact = "Técnico" if category in {"Tiempo", "Código"} or "técnica" in reason else "Funcional por confirmar"
+        action = {"Tiempo": "Verificar zona y reloj del origen", "Código": "Revisar ruta y perfil Java",
+                  "HTTP": "Contrastar solicitud, respuesta y spans", "Mensajería": "Verificar mensaje y consumidor"}.get(
+                      category, "Contrastar la evidencia y confirmar el alcance")
+        if category == "Java · application_log":
+            impact = "Técnico"
+            action = "Comprobar alias, perfil y traza de la operación Java"
+        if "técnica Feign" in reason:
+            action = "Comprobar span, intento e identificador de solicitud"
+        yield f"{category} · {reason} · {context} · {len(ids)} hallazgo(s) · {impact} · {action}", ids
+
+
 def render_report(root, candidate, counts, proposal=None):
     """Render either the saved report or an in-memory proposal preview."""
-    gaps = [item for item in read(root / "analysis/coverage.toon") if item["disposition"] == "PENDING"]
+    coverage = read(root / "analysis/coverage.toon")
+    gaps = [item for item in coverage if item["disposition"] == "PENDING"]
     questions = read(root / "analysis/questions.toon")
     report = [f"# Revisión · {candidate.name}", "", f"Cobertura: {candidate.coverage}", "",
               "## Alcance", "Una variante inferida. El orden proyectado depende del perfil y de los supuestos del caso.",
               "La validación automática comprueba estructura y trazabilidad. El responsable decide la fidelidad funcional.",
               "", "## Pendientes para la persona revisora"]
-    report.extend(f"- {gap['reason']} · {gap['evidence_id']}" for gap in gaps)
+    from html import escape
+    facts = {item["id"]: item for item in read(root / "analysis/findings.toon")}
+    for title, ids in pending_groups(gaps, facts):
+        report.extend(["<details><summary>" + escape(title) + "</summary>", ""])
+        for uid in ids:
+            fact = facts[uid]
+            detail = f"- {uid} · fila {fact.get('line', 'sin fila')}"
+            if fact["kind"] == "log_pending":
+                detail += f" · SHA-256 {fact.get('source_sha256')} · {escape(fact['label'])}"
+            if fact["kind"] == "log_pending" and fact.get("note"):
+                detail += " · " + escape(fact["note"])
+            if fact["kind"] == "feign_pending":
+                detail += f" · SHA-256 {fact.get('source_sha256')} · {fact['note']}"
+            report.append(detail)
+        report.extend(["", "</details>", ""])
     report.extend(f"- {q['request']} · {q['status']} · {q['question']}" for q in questions)
     report.extend(["", "## Cobertura de hallazgos"])
     report.extend(f"- {key}: {value}" for key, value in sorted(counts.items()))
+    linked = [item for item in coverage if facts[item["evidence_id"]]["kind"] in {"context_log", "soap"}]
+    if linked:
+        report.extend(["", "## Interacciones y evidencias de contexto",
+                       "Varias actividades en una fila indican contexto compartido. El resultado funcional requiere confirmación.", ""])
+        for item in linked:
+            uid = item["evidence_id"]
+            fact = facts[uid]
+            detail = f"- {escape(fact['label'])} · {', '.join(item['elements']) or 'pendiente'} · "
+            detail += f"fila {fact.get('line')} · SHA-256 {fact.get('source_sha256')} · {uid}"
+            if fact["kind"] == "context_log" and fact.get("note"):
+                detail += " · " + escape(fact["note"])
+            report.append(detail)
     report.extend(["", "## Recorrido que se somete a revisión"])
     report.extend(f"- {node.id} · {node.name}" for node in candidate.nodes)
     report.extend(["", "Comprobar los callbacks, el límite externo, la persistencia y los mensajes.",

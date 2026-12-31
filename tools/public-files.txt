@@ -45,6 +45,7 @@ engine/src/as_is_analyzer/code_analysis/cgr_facts.py
 engine/src/as_is_analyzer/code_analysis/java.py
 engine/src/as_is_analyzer/code_analysis/java_dispatch.py
 engine/src/as_is_analyzer/code_analysis/java_graph.py
+engine/src/as_is_analyzer/code_analysis/java_logging.py
 engine/src/as_is_analyzer/code_analysis/sootup.py
 engine/src/as_is_analyzer/code_analysis/spring_dispatch.py
 engine/src/as_is_analyzer/context/__init__.py
@@ -101,6 +102,7 @@ engine/tests/unit/test_correlation.py
 engine/tests/unit/test_evidence_store.py
 engine/tests/unit/test_graph_enrichment.py
 engine/tests/unit/test_gui.py
+engine/tests/unit/test_java_logging.py
 engine/tests/unit/test_process_model.py
 engine/tests/unit/test_process_v2.py
 engine/tests/unit/test_proposal_comparison.py

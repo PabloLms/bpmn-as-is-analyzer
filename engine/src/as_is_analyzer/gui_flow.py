@@ -6,7 +6,7 @@ from tkinter import ttk, END, messagebox
 from pathlib import Path
 from datetime import datetime
 
-from .review.agent_case import REPORT
+from .review.agent_case import REPORT, pending_groups
 from .review.refinement import read
 from .review.workspace import PROPOSAL
 from .review.approval_v2 import record_paths
@@ -407,6 +407,12 @@ class CaseScreens:
             for uid in ids:
                 fact = facts[uid]
                 name = fact.get("label", fact.get("service", "Evidencia"))
+                if fact.get("kind") in {"log_pending", "context_log", "soap"}:
+                    name += f" · fila {fact.get('line')}"
+                if fact.get("kind") in {"log_pending", "context_log"} and fact.get("note"):
+                    name += "\n" + fact["note"]
+                if fact.get("kind") == "feign_pending":
+                    name += f" · fila {fact.get('line')}\n{fact.get('note', '')}"
                 blocks.append(f"{name}\n{uid}\n\n" + json.dumps(fact, ensure_ascii=False, indent=2))
             return "\n\n".join(blocks)
 
@@ -415,10 +421,12 @@ class CaseScreens:
         for row in sorted(coverage, key=lambda r: r["disposition"] != "PENDING"):
             uid = row["evidence_id"]
             reason = row.get("reason") or "Evidencia vinculada al modelo"
+            if facts[uid].get("kind") == "context_log":
+                reason += "\nActividades de contexto: " + ", ".join(row["elements"])
             priority = labels.get(row["disposition"], row["disposition"])
             insert("Cobertura", f"{priority} · {facts[uid].get('label', uid[:12])}", reason + "\n\n" + sources([uid]))
-            if row["disposition"] == "PENDING":
-                insert("Hallazgos", "⚠  " + facts[uid].get("label", reason), reason + "\n\n" + sources([uid]))
+        for title, ids in pending_groups(coverage, facts):
+            insert("Hallazgos", "⚠  " + title, title + "\n\n" + sources(ids))
         if (folder / PROPOSAL).is_file():
             for note in read(folder / PROPOSAL)["findings"]:
                 if not note.get("note"):

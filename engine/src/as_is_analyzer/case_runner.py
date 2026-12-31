@@ -19,6 +19,7 @@ from as_is_analyzer.cgr_cache import source_fingerprint
 from as_is_analyzer.code_analysis.build_files import analyze_build_files
 from as_is_analyzer.code_analysis.java import analyze_target
 from as_is_analyzer.code_analysis.java_graph import analyze_java_graph
+from as_is_analyzer.code_analysis.java_logging import resolve_logs
 from as_is_analyzer.code_analysis.sootup import analyze_bytecode
 from as_is_analyzer.feign_resolution import _load_environment_properties, resolve_feign_clients
 from as_is_analyzer.interaction_analysis import analyze_interactions
@@ -79,7 +80,8 @@ def _spring_profiles(service, environment, catalog):
 
 
 def _analyze_service(service: MicroserviceConfig, *, semantic: bool = True,
-                     environment: str | None = None, catalog: MicroserviceCatalog | None = None) -> dict:
+                     environment: str | None = None, catalog: MicroserviceCatalog | None = None,
+                     log_sites: list | None = None) -> dict:
     source_roots = [path for path in service.source_roots if path.is_dir()]
     if not source_roots and service.repository_path.is_dir():
         conventional = service.repository_path / "src" / "main" / "java"
@@ -92,7 +94,7 @@ def _analyze_service(service: MicroserviceConfig, *, semantic: bool = True,
     if joint:
         profiles, source = _spring_profiles(service, environment, catalog)
         graph = analyze_java_graph(service.repository_path, source_roots=[p.resolve() for p in source_roots],
-                                   semantic=True, profiles=profiles)
+                                   semantic=True, profiles=profiles, log_sites=log_sites)
         graph["spring_profile_source"] = source
     else:
         graph = _merge_graphs([analysis["java_graph"] for analysis in analyses])
@@ -670,9 +672,11 @@ def run_case(
     input_hashes = {path: _file_reference(path, kind).sha256 for path, kind in inputs}
     capture_body_values = _capture_safe_body_values(request.environment)
     body_value_policy = "SYNTHETIC_FULL_BODY_VALUES" if capture_body_values else "STRICT_SHAPE_ONLY"
+    # Match before the evidence export truncates or omits long diagnostics.
+    log_messages = {} if request.environment and catalog.services else None
     dynatrace_records = read_dynatrace(
         request.dynatrace_paths,
-        capture_safe_body_values=capture_body_values,
+        capture_safe_body_values=capture_body_values, log_messages=log_messages,
     )
     LOG.debug("Ingesta Dynatrace completada; leyendo HAR si está presente")
     har_exchanges = read_har(request.har_path) if request.har_path else []
@@ -744,6 +748,7 @@ def run_case(
             "source_row": None,
         })
 
+    log_sites = defaultdict(list)
     service_results = []
     route_matches = []
     for service_index, service_id in enumerate(service_ids, start=1):
@@ -751,7 +756,8 @@ def run_case(
         LOG.info("Analizando código [%d/%d]: servicio=%s", service_index, len(service_ids), service_id)
         service = services_by_id[service_id]
         source_before = _verified_source_fingerprint(service.repository_path)
-        result = _analyze_service(service, environment=request.environment, catalog=catalog)
+        result = _analyze_service(service, environment=request.environment, catalog=catalog,
+                                  log_sites=log_sites[service_id] if log_messages else None)
         source_after = _verified_source_fingerprint(service.repository_path)
         snapshot_status = "UNVERIFIED" if source_before is None or source_after is None else "VERIFIED" if source_before == source_after else "SOURCE_CHANGED"
         result["source_snapshot_status"] = snapshot_status
@@ -813,6 +819,13 @@ def run_case(
     feign_exchanges = _link_feign_contracts(
         correlate_feign_exchanges(dynatrace_records), service_results, catalog
     )
+    try:
+        resolve_logs(dynatrace_records, log_messages, observed_components, service_results,
+                     route_matches, request.environment, log_sites, feign_exchanges)
+    finally:
+        if log_messages is not None:
+            log_messages.clear()
+        log_sites.clear()
     report = correlation_report(dynatrace_records, feign_exchanges)
     correlations = _trace_correlations(har_exchanges, trace_groups)
     LOG.info("Correlación preparada: traces=%d, rutas=%d, intercambios_feign=%d", len(trace_groups), len(route_matches), len(feign_exchanges))
@@ -821,6 +834,8 @@ def run_case(
         "body_value_policy": body_value_policy,
         "summary": {
             "dynatrace_records": len(dynatrace_records),
+            "java_logs_correlated": sum(row.event.get("java_log", {}).get("status") == "CORRELATED"
+                                        for row in dynatrace_records),
             "trace_groups": len(trace_groups),
             "unique_spans": len({record.span_id for record in dynatrace_records if record.span_id}),
             "har_exchanges": len(har_exchanges),

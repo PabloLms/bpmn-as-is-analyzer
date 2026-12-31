@@ -91,7 +91,7 @@ def initialize(root, index, knowledge, flow, environment="local", revision=None,
                "consumer", "delivery", "decision", "field", "result", "guard", "status", "entry", "resolution", "assumed_response", "publisher_order")
     allowed += ("source_sha256", "observation", "trace_id", "reason", "verb", "locator", "assumptions", "server_ref", "response_ref")
     if workbench:
-        allowed += ("lane", "label", "node_type", "to_order", "protocol", "support_order", "unresolved", "note", "delivery", "trace_group")
+        allowed += ("lane", "label", "node_type", "to_order", "protocol", "support_order", "support_orders", "unresolved", "note", "delivery", "trace_group")
     for snapshot, row in page_records(index, scope):
         data = row["data"]
         origin = row["origin"]

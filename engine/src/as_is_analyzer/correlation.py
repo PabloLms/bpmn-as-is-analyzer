@@ -81,7 +81,7 @@ def compatible(left, right):
     return True
 
 
-def pair_events(records):
+def pair_events(records, *, include_details=False):
     """Never resolve collisions by taking the most recent call or by file name."""
     requests = defaultdict(list)
     active = {}
@@ -101,7 +101,7 @@ def pair_events(records):
         if kind == "feign_request":
             assignments.append((record, record))
             continue
-        if kind not in {"feign_response", "feign_body", "feign_body_end"}:
+        if kind not in {"feign_response", "feign_body", "feign_body_end"} and not (include_details and kind == "feign_detail"):
             continue
         candidates = {uid for key in keys(record) for uid in requests[key] if compatible(active[uid], record)}
         possible = []

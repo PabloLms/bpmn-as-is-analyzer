@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import datetime, timezone
 import csv
 import hashlib
 import json
@@ -73,8 +74,8 @@ FIELD_ALIASES = {
     "service": ("componente", "component", "service", "service_name", "servicename", "dt.entity.service", "k8s.workload.name"),
     "operation": ("operation", "operation_name", "operationname", "name", "endpoint"),
     "message": ("message", "content.message"),
-    "log_level": ("loglevel", "log_level", "level", "content.loglevel"),
-    "logger_name": ("logger.name", "logger_name", "content.logger.name"),
+    "log_level": ("loglevel", "log_level", "level", "content.loglevel", "content.level", "content.log_level"),
+    "logger_name": ("logger.name", "logger_name", "content.logger.name", "content.loggername", "loggername", "content.logger_name"),
     "thread_name": ("thread.name", "thread_name", "content.thread.name"),
     "status": ("status", "http.status_code", "response.status"),
     "timestamp": ("timestamp", "start_time", "starttime", "time"),
@@ -83,11 +84,38 @@ FIELD_ALIASES = {
 }
 
 
+def _normalize_time(normalized, internal):
+    """Prefer explicit epoch milliseconds. A wall-clock offset alone cannot establish a time zone."""
+    original = normalized.get("timestamp")
+    for source, value in (("content.timestamp", internal), ("timestamp", original)):
+        digits = str(value).strip()
+        if len(digits) == 13 and digits.isascii() and digits.isdigit():
+            instant = datetime.fromtimestamp(int(digits) / 1000, timezone.utc)
+            break
+    else:
+        return
+    normalized.update(timestamp_original=original, timestamp_source=source,
+                      timestamp=instant.isoformat(timespec="milliseconds"))
+    if source == "timestamp" or not original:
+        return
+    try:
+        exported = datetime.fromisoformat(str(original))
+    except ValueError:
+        normalized["timestamp_export_invalid"] = True
+        return
+    if exported.tzinfo:
+        normalized["timestamp_conflict"] = exported != instant
+    else:
+        delta = exported - instant.replace(tzinfo=None)
+        normalized["timestamp_wall_delta_ms"] = round(delta.total_seconds() * 1000)
+
+
 def _normalize_row(
     row: dict[str, Any],
     source: Path,
     source_row: int,
     capture_safe_body_values: bool = False,
+    log_messages: dict[tuple[str, int], str] | None = None,
 ) -> TraceRecord:
     lowered = {str(key).strip().lower(): value for key, value in row.items()}
     raw_row: dict[str, Any] = dict(row)
@@ -113,6 +141,9 @@ def _normalize_row(
             if key in lowered and lowered[key] not in (None, ""):
                 normalized[target] = lowered[key]
                 break
+    content = raw_row.get(content_key)
+    internal = content.get("timestamp") if isinstance(content, dict) else lowered.get("content.timestamp")
+    _normalize_time(normalized, internal)
     attempt = str(normalized.get("attempt", "")).strip()
     normalized["attempt"] = int(attempt) if attempt.isascii() and attempt.isdigit() and len(attempt) <= 9 else None
     if "request_id" in normalized:
@@ -135,6 +166,8 @@ def _normalize_row(
             str(normalized.get("logger_name") or ""),
             capture_safe_body_values=capture_safe_body_values,
         )
+        if log_messages is not None and event.get("kind") == "application_log" and normalized.get("logger_name"):
+            log_messages[source.as_posix(), source_row] = str(normalized["message"])
         normalized["event"] = event
         normalized["message"] = event.get("summary", "Application log event")
     if normalized.get("duration_ms") is not None:
@@ -170,6 +203,7 @@ def _json_rows(value: Any) -> Iterable[dict[str, Any]]:
 def read_dynatrace(
     paths: Iterable[Path],
     capture_safe_body_values: bool = False,
+    *, log_messages: dict[tuple[str, int], str] | None = None,
 ) -> list[TraceRecord]:
     """Read exported CSV/JSON records without mutating source files or deduplicating calls."""
     records: list[TraceRecord] = []
@@ -181,13 +215,13 @@ def read_dynatrace(
         if suffix == ".csv":
             with path.open("r", encoding="utf-8-sig", newline="") as stream:
                 records.extend(
-                    _normalize_row(row, path, row_number, capture_safe_body_values)
+                    _normalize_row(row, path, row_number, capture_safe_body_values, log_messages)
                     for row_number, row in enumerate(csv.DictReader(stream), start=2)
                 )
         elif suffix == ".json":
             with path.open("r", encoding="utf-8") as stream:
                 records.extend(
-                    _normalize_row(row, path, row_number, capture_safe_body_values)
+                    _normalize_row(row, path, row_number, capture_safe_body_values, log_messages)
                     for row_number, row in enumerate(_json_rows(json.load(stream)), start=1)
                 )
         with path.open("rb") as source:

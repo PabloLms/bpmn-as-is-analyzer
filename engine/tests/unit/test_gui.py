@@ -11,6 +11,7 @@ import yaml
 from as_is_analyzer import gui
 from as_is_analyzer.case_management import CaseManifest, CaseMode
 from as_is_analyzer.microservice_catalog import EnvironmentConfig, MicroserviceCatalog, MicroserviceConfig
+from as_is_analyzer.project_setup import github_status, install_github, prepare_github
 from datetime import datetime, timezone
 
 
@@ -60,6 +61,139 @@ def test_console_logging_is_configured_once_and_shows_all_levels(monkeypatch, ca
     assert "debug-test" in output
     assert "info-test" in output
     assert "error-test" in output
+
+
+@pytest.mark.parametrize("result", [False, True])
+def test_project_open_respects_github_decision(monkeypatch, tmp_path, result):
+    events = []
+    monkeypatch.setenv("AS_IS_PROJECT_DIR", "previous")
+    monkeypatch.delenv("CGR_WORK_ROOT", raising=False)
+    chooser = gui.ProjectChooser.__new__(gui.ProjectChooser)
+    chooser.root = object()
+    chooser.frame = SimpleNamespace(destroy=lambda: events.append("destroy"))
+    chooser.directory = lambda: tmp_path
+
+    def activate(directory):
+        os.environ["AS_IS_PROJECT_DIR"] = str(directory)
+        os.environ["CGR_WORK_ROOT"] = str(directory / "indices")
+        return directory
+
+    monkeypatch.setattr(gui, "activate_project", activate)
+    monkeypatch.setattr(gui, "prepare_github", lambda project, choose: result)
+    monkeypatch.setattr(gui, "AnalyzerWindow", lambda root: events.append("open"))
+    chooser.start()
+    assert events == (["destroy", "open"] if result else [])
+    assert os.environ["AS_IS_PROJECT_DIR"] == (str(tmp_path) if result else "previous")
+    if not result:
+        assert "CGR_WORK_ROOT" not in os.environ
+
+
+@pytest.mark.parametrize("button,expected", [("Conservar", "keep"), ("Reemplazar", "replace"), ("Cancelar", None)])
+def test_github_decision_dialog(window, button, expected):
+    chooser = gui.ProjectChooser.__new__(gui.ProjectChooser)
+    chooser.root = window.root
+
+    def respond():
+        dialog = next(child for child in window.root.winfo_children() if isinstance(child, tk.Toplevel))
+        content = dialog.winfo_children()[0]
+        checkbox = next(child for child in content.winfo_children() if child.winfo_class() == "TCheckbutton")
+        checkbox.invoke()
+        buttons = next(child for child in content.winfo_children() if child.winfo_class() == "TFrame")
+        next(child for child in buttons.winfo_children() if child.cget("text") == button).invoke()
+
+    window.root.after(10, respond)
+    assert chooser._choose_github() == ((expected, True) if expected else None)
+
+
+def test_github_comparison_and_installation(tmp_path):
+    source = tmp_path / "source"
+    project = tmp_path / "project"
+    (source / "agents").mkdir(parents=True)
+    project.mkdir()
+    (source / "agents/model.md").write_text("original")
+    assert github_status(project, source) == "missing"
+    assert prepare_github(project, lambda: pytest.fail("No debe preguntar"), source)
+    assert github_status(project, source) == "identical"
+    target = project / ".github/agents/model.md"
+    before = target.stat().st_mtime_ns
+    assert prepare_github(project, lambda: pytest.fail("No debe preguntar"), source)
+    assert target.stat().st_mtime_ns == before
+    target.write_text("modified")
+    assert github_status(project, source) == "different"
+    install_github(project, source)
+    assert github_status(project, source) == "identical"
+    (project / ".github/extra").mkdir()
+    assert github_status(project, source) == "different"
+
+
+def test_github_rejects_external_symlink(tmp_path):
+    source = tmp_path / "source"
+    source.mkdir()
+    (tmp_path / ".github").symlink_to(source, target_is_directory=True)
+    with pytest.raises(ValueError, match="enlace"):
+        github_status(tmp_path, source)
+    with pytest.raises(ValueError, match="enlace"):
+        install_github(tmp_path, source)
+
+
+@pytest.mark.parametrize("decision", ["keep", "replace"])
+def test_github_remembers_project_decision(tmp_path, decision):
+    source = tmp_path / "source"
+    project = tmp_path / "project"
+    source.mkdir()
+    (source / "agent.md").write_text("analizador")
+    (project / ".github").mkdir(parents=True)
+    target = project / ".github/agent.md"
+    target.write_text("proyecto")
+    assert prepare_github(project, lambda: (decision, True), source)
+    assert yaml.safe_load((project / "config/github.yml").read_text()) == {"on_difference": decision}
+    assert target.read_text() == ("proyecto" if decision == "keep" else "analizador")
+    target.write_text("cambio posterior")
+    assert prepare_github(project, lambda: pytest.fail("No debe preguntar otra vez"), source)
+    assert target.read_text() == ("cambio posterior" if decision == "keep" else "analizador")
+
+
+def test_github_cancellation_and_one_time_choice(tmp_path):
+    source = tmp_path / "source"
+    project = tmp_path / "project"
+    source.mkdir()
+    (source / "agent.md").write_text("analizador")
+    (project / ".github").mkdir(parents=True)
+    target = project / ".github/agent.md"
+    target.write_text("proyecto")
+    assert not prepare_github(project, lambda: None, source)
+    assert target.read_text() == "proyecto"
+    assert prepare_github(project, lambda: ("keep", False), source)
+    assert not (project / "config/github.yml").exists()
+    assert prepare_github(project, lambda: ("replace", False), source)
+    assert target.read_text() == "analizador"
+    assert not (project / "config/github.yml").exists()
+
+
+@pytest.mark.parametrize("restore_fails", [False, True])
+def test_github_failed_install_preserves_original(tmp_path, monkeypatch, restore_fails):
+    from pathlib import Path
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "agent.md").write_text("analizador")
+    (tmp_path / ".github").mkdir()
+    (tmp_path / ".github/agent.md").write_text("proyecto")
+    rename = Path.rename
+
+    def fail_install(path, destination):
+        if path.name == "new" or (restore_fails and path.name == "previous"):
+            raise OSError("fallo simulado")
+        return rename(path, destination)
+
+    monkeypatch.setattr(Path, "rename", fail_install)
+    with pytest.raises(OSError, match="copia original conservada" if restore_fails else "fallo simulado"):
+        install_github(tmp_path, source)
+    if restore_fails:
+        backup, = tmp_path.glob(".github-setup-*/previous/agent.md")
+        assert backup.read_text() == "proyecto"
+    else:
+        assert (tmp_path / ".github/agent.md").read_text() == "proyecto"
+        assert not list(tmp_path.glob(".github-setup-*"))
 
 
 def test_scenario_controls_and_automatic_scope(window):

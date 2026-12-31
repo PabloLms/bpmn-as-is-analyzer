@@ -53,7 +53,9 @@ def test_compare_is_read_only_and_preserves_correlated_delivery(response):
     folder, data = response
     before = {f:f.read_bytes() for f in folder.rglob("*") if f.is_file()}
     review = Comparison(folder, json.dumps(data))
-    assert len(review.gaps) == 1 and "demo.missing" in review.gaps[0]
+    assert len(review.gaps) == 2
+    assert any("demo.missing" in gap for gap in review.gaps)
+    assert any("Causalidad de la secuencia" in gap for gap in review.gaps)
     assert all(r.decision == "Sin decidir" for r in review.items.values())
     assert {r.key for r in review.items.values() if r.status == CONFLICT} == {"analyst", "reviewer", "note:0", "note:1"}
     assert "demo.valid" in review.items["analyst"].evidence
@@ -76,7 +78,7 @@ def test_compare_is_read_only_and_preserves_correlated_delivery(response):
     assert validate_case(folder)[0] == projected
     assert report == (folder / REPORT).read_text()
     assert not any(path.exists() for path in record_paths(folder / MODEL))
-    assert len(Comparison(folder,(folder / PROPOSAL).read_text()).gaps) == 1
+    assert Comparison(folder, (folder / PROPOSAL).read_text()).gaps == review.gaps
     assert all(n.name != "Enviar solicitud" for n in review.current.nodes)
     assert any(n.name == "Enviar solicitud" for n in projected.nodes)
 
