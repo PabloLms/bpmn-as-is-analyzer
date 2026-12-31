@@ -1,0 +1,9 @@
+context:
+  max_characters: 20000
+analysis:
+  follow_dependencies: true
+  execute_analyzed_code: false
+  allow_network_access: false
+security:
+  redact_secret_patterns: true
+  preserve_input_files: true

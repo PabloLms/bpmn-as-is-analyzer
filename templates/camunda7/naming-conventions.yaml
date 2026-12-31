@@ -1,0 +1,17 @@
+ids:
+  normalization: replace-non-alphanumeric-with-underscore
+  prefixes:
+    definitions: Definitions_
+    process: Process_
+    collaboration: Collaboration_
+    participant: Participant_
+    lane_set: LaneSet_
+    lane: Lane_
+    start: Start_
+    end: End_
+    task: Activity_
+    flow: Flow_
+    diagram: Diagram_
+    plane: Plane_
+    shape: Shape_
+    edge: Edge_

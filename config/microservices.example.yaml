@@ -1,0 +1,41 @@
+# Catálogo del analizador. Copia esta plantilla a config/microservices.yml.
+# Cambia los nombres y las rutas. Elimina los entornos que no utilices.
+version: 1
+
+# Declara una sola vez cada carpeta de configuración compartida.
+# Las rutas repository_path se resuelven desde el directorio de este archivo.
+configuration_repositories:
+  - repository_id: config-dev
+    environment: dev
+    repository_path: ../repositories/config-dev
+  - repository_id: config-uat
+    environment: uat
+    repository_path: ../repositories/config-uat
+
+services:
+  - service_id: orders
+    display_name: Pedidos
+    description: Consulta y registro de pedidos
+    java_version: 17
+    aliases: [orders-api]
+    repository_path: ../repositories/orders
+    # Al omitir source_roots se buscan módulos Java automáticamente.
+    # source_roots: [orders-api/src/main/java, orders-core/src/main/java]
+    # bytecode_roots: [orders-api/target/classes, orders-core/target/classes]
+    environments:
+      # Archivo concreto del servicio. Quita los comentarios sólo si existe.
+      # local:
+      #   config_files: [src/main/resources/application.yml]
+
+      # La raíz de cada carpeta de configuración debe contener, por ejemplo,
+      # orders.yml o Pedidos.yml. Cada servicio selecciona sus coincidencias.
+      dev:
+        profiles: [dev]
+        configuration_repository_id: config-dev
+      uat:
+        profiles: [uat]
+        configuration_repository_id: config-uat
+        # Opcional: dependencias ya disponibles, relativas al servicio.
+        # classpath_file: target/analysis-classpath.txt
+        # classpath_entries: [lib/example.jar]
+        # feign_overrides: {inventory-client: inventory}  # Requiere un servicio inventory.

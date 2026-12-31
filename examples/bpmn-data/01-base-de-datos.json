@@ -1,0 +1,150 @@
+{
+  "schema_version": 2,
+  "id": "01-base-de-datos",
+  "name": "Consulta y registro de registros",
+  "participants": [
+    {
+      "id": "P",
+      "name": "Inventario de piezas"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E1",
+      "source": "Caso sintético de demostración · Consulta y registro de registros",
+      "status": "INFERRED"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "init",
+      "type": "start",
+      "participant_id": "P",
+      "name": "Solicitud recibida",
+      "evidence_ids": [
+        "E1"
+      ]
+    },
+    {
+      "id": "lookup",
+      "type": "serviceTask",
+      "participant_id": "P",
+      "name": "Consultar stock disponible",
+      "evidence_ids": [
+        "E1"
+      ],
+      "artifact_ids": [
+        "sql1"
+      ]
+    },
+    {
+      "id": "record",
+      "type": "serviceTask",
+      "participant_id": "P",
+      "name": "Guardar entrada",
+      "evidence_ids": [
+        "E1"
+      ],
+      "artifact_ids": [
+        "sql2"
+      ]
+    },
+    {
+      "id": "end",
+      "type": "end",
+      "participant_id": "P",
+      "name": "Entrada registrada",
+      "evidence_ids": [
+        "E1"
+      ]
+    }
+  ],
+  "sequence_flows": [
+    {
+      "id": "to_lookup",
+      "source_id": "init",
+      "target_id": "lookup",
+      "evidence_ids": [
+        "E1"
+      ]
+    },
+    {
+      "id": "to_record",
+      "source_id": "lookup",
+      "target_id": "record",
+      "evidence_ids": [
+        "E1"
+      ]
+    },
+    {
+      "id": "to_end",
+      "source_id": "record",
+      "target_id": "end",
+      "evidence_ids": [
+        "E1"
+      ]
+    }
+  ],
+  "message_flows": [],
+  "data_references": [
+    {
+      "id": "inventory",
+      "type": "dataStore",
+      "name": "BD de inventario",
+      "evidence_ids": [
+        "E1"
+      ]
+    },
+    {
+      "id": "registry",
+      "type": "dataStore",
+      "name": "BD de registros",
+      "evidence_ids": [
+        "E1"
+      ]
+    }
+  ],
+  "data_links": [
+    {
+      "id": "inventory_input",
+      "data_id": "inventory",
+      "activity_id": "lookup",
+      "direction": "input",
+      "evidence_ids": [
+        "E1"
+      ]
+    },
+    {
+      "id": "registry_output",
+      "data_id": "registry",
+      "activity_id": "record",
+      "direction": "output",
+      "evidence_ids": [
+        "E1"
+      ]
+    }
+  ],
+  "annotations": [],
+  "artifacts": [
+    {
+      "id": "sql1",
+      "type": "data",
+      "name": "Consulta de stock",
+      "resource": "demo.inventory",
+      "operation": "SELECT",
+      "evidence_ids": [
+        "E1"
+      ]
+    },
+    {
+      "id": "sql2",
+      "type": "data",
+      "name": "Nueva entrada",
+      "resource": "demo.movements",
+      "operation": "INSERT",
+      "evidence_ids": [
+        "E1"
+      ]
+    }
+  ]
+}

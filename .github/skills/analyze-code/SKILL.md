@@ -1,0 +1,11 @@
+---
+name: analyze-code
+description: Recorre código Java y configuración del alcance del caso para explicar contratos, ramas e integraciones sin inferir ejecución.
+---
+
+1. Usa sólo los servicios, raíces y configuración del manifiesto y del catálogo para el entorno del caso. Contrasta `source_snapshot_status` y las huellas; la fuente local no garantiza la versión desplegada. No analices repositorios adicionales para resolver un destino desconocido.
+2. Parte de rutas o contratos observados y sigue implementaciones concretas, estrategias, callbacks, validaciones, transformaciones, persistencia, excepciones e integraciones que expliquen el flujo. Profundiza cuando exista una rama, resultado, configuración o límite asíncrono relevante; no presentes todos los métodos alcanzables como pasos ejecutados.
+3. Tree-sitter, cgr y SootUp describen posibilidades estáticas. En `graph-context.toon` comprueba caso/entorno, hash de evidence, `query_depth`, `case_source_status`, `report_evidence_status` e índices `BUILT`/`REUSED`; un anchor no prueba ejecución. Usa SootUp sólo si existe un resultado real; bytecode disponible no equivale a grafo generado. Declara llamadas no resueltas y cobertura parcial.
+4. Para Feign contrasta `@FeignClient`, properties y perfiles del entorno, métodos y destino. `catalog_alias`, `configured_hostname` y `environment_property` son asociaciones estáticas; un conflicto, gateway compartido o destino ambiguo queda sin confirmar. `configured_alternatives` con `usage_status: UNCONFIRMED` no reemplaza la URL efectivamente referenciada. Cita propiedad y archivo sin copiar credenciales ni valores sensibles.
+5. Documenta cada condición o regla candidata con condición, consecuencia, fuente/archivo/línea y estado de evidencia. Separa configuraciones habilitadas de ramas realmente observadas, tablas anotadas de SQL observado y publicación de consumo. No infieras atomicidad, idempotencia, seguridad o resultados no demostrados.
+6. No modifiques código original, no compiles ni ejecutes microservicios, no envíes requests y no invoques servicios externos. Entrega hechos, hipótesis y brechas con referencias concretas para el analista/modelador.

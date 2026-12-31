@@ -1,0 +1,4 @@
+activity: task
+technical_metadata: documentation-json
+start: startEvent
+end: endEvent

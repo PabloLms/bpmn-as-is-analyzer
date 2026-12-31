@@ -1,0 +1,5 @@
+template: camunda7-basic-collaboration
+version: 1
+bpmn_version: "2.0"
+executable: false
+layout_engine: builtin-horizontal-v1

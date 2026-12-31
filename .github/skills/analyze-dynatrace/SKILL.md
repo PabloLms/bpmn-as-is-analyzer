@@ -1,0 +1,11 @@
+---
+name: analyze-dynatrace
+description: Analiza trazas HAR/Dynatrace de un caso, correlaciona intercambios y documenta límites sin divulgar payloads.
+---
+
+1. Usa `prepare-case`, identifica el archivo de evidencia del manifiesto y revisa sólo el caso y entorno indicados. `context.md`, `observed_components`, `sql_observations` y `messaging_observations` son vistas o índices de las mismas filas, no fuentes independientes.
+2. Agrupa por `traceId` (`content.traceId`, fallback `dt.trace_id`). Correlaciona HAR/Dynatrace sólo con el mismo ID; no emparejes por hora, ruta o nombre. Conserva archivo/fila y registros sin ID; `untraced:*` es una agrupación sintética, no un trace ID observado. `spanId` es auxiliar: ni los spans ni timestamps prueban un orden total entre componentes asíncronos. No deduzcas múltiples ejecuciones sólo por filas repetidas.
+3. Distingue entrada HTTP, Feign request/response, SQL, SOAP y publicación/consumo de mensajes. En `feign_exchanges` comprueba `correlation_status`, filas, método/ruta, HTTP status y presencia/parseo del body. No supongas que un request y un response, o un productor y un consumidor, están ligados si falta correlación. HTTP 200 no prueba resultado funcional, autenticación positiva ni liquidación.
+4. HAR contiene formas sin valores. en casos antiguos o capturas sintéticas de laboratorio, `body_observed_payloads` puede contener el payload mock completo, incluidos campos desconocidos y sensibles; úsalo sólo para interpretar la rama y nunca reproduzcas valores, tokens, cuentas o datos personales. En PRD/sin entorno espera shape-only. Si falta o no parsea, marca el vacío; el DTO declarado no sustituye al payload observado.
+5. SQL expone operación y tablas y, cuando se pudo parsear, columnas y operadores; no contiene la consulta completa ni sus literales. Conserva estados `PARSED`, `PARSE_FAILED` y `UNSUPPORTED` sin reconstruir datos ausentes. Para mensajería distingue publicación y consumo; la fila observada no confirma por sí sola el destino ni la causalidad.
+6. Entrega hechos con localizadores y estados `OBSERVED`, `CODE_CONFIRMED`, `USER_CONFIRMED`, `INFERRED` o `UNKNOWN`, más hipótesis, brechas y preguntas verificables. Una línea técnica, una condición o una configuración habilitada no son automáticamente una actividad o regla de negocio ejecutada.

@@ -1,0 +1,123 @@
+{
+  "schema_version": 2,
+  "id": "demo",
+  "name": "Aviso de recepción",
+  "participants": [
+    {
+      "id": "A",
+      "name": "Recepción"
+    },
+    {
+      "id": "B",
+      "name": "Notificaciones"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E1",
+      "status": "USER_CONFIRMED",
+      "source": "Escenario ficticio de demostración"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "send",
+      "type": "sendTask",
+      "participant_id": "A",
+      "name": "Enviar aviso",
+      "evidence_ids": [
+        "E1"
+      ],
+      "artifact_ids": [
+        "T1"
+      ]
+    },
+    {
+      "id": "start",
+      "type": "start",
+      "participant_id": "A",
+      "name": "Recibir solicitud",
+      "evidence_ids": [
+        "E1"
+      ]
+    },
+    {
+      "id": "receive",
+      "type": "messageStart",
+      "participant_id": "B",
+      "name": "Recibir aviso",
+      "evidence_ids": [
+        "E1"
+      ]
+    },
+    {
+      "id": "endA",
+      "type": "end",
+      "participant_id": "A",
+      "name": "Finalizar",
+      "evidence_ids": [
+        "E1"
+      ]
+    },
+    {
+      "id": "endB",
+      "type": "end",
+      "participant_id": "B",
+      "name": "Finalizar",
+      "evidence_ids": [
+        "E1"
+      ]
+    }
+  ],
+  "sequence_flows": [
+    {
+      "id": "S1",
+      "source_id": "start",
+      "target_id": "send",
+      "evidence_ids": [
+        "E1"
+      ]
+    },
+    {
+      "id": "S2",
+      "source_id": "send",
+      "target_id": "endA",
+      "evidence_ids": [
+        "E1"
+      ]
+    },
+    {
+      "id": "S3",
+      "source_id": "receive",
+      "target_id": "endB",
+      "evidence_ids": [
+        "E1"
+      ]
+    }
+  ],
+  "message_flows": [
+    {
+      "id": "M1",
+      "source_id": "send",
+      "target_id": "receive",
+      "evidence_ids": [
+        "E1"
+      ],
+      "artifact_ids": [
+        "T1"
+      ]
+    }
+  ],
+  "artifacts": [
+    {
+      "id": "T1",
+      "type": "message",
+      "name": "Aviso",
+      "resource": "demo.received",
+      "protocol": "Kafka",
+      "evidence_ids": [
+        "E1"
+      ]
+    }
+  ]
+}

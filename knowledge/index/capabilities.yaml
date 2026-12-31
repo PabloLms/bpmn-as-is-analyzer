@@ -1,0 +1,45 @@
+version: 1
+analyzers:
+  har_ingestion: PARTIAL
+  dynatrace_logs_csv: PARTIAL
+  dynatrace_json: PARTIAL
+  multi_source_cases: PARTIAL
+  microservice_environment_catalog: PARTIAL
+  feign_environment_resolution: PARTIAL
+  java_bytecode_sootup_call_graph: PARTIAL
+  desktop_gui_tkinter: PARTIAL
+  workspace_repository_discovery: PARTIAL
+  bulk_repository_update: PARTIAL
+  java_spring_rest: PARTIAL
+  java_call_graph: PARTIAL
+  spring_configuration: PLANNED
+  http_clients: PARTIAL
+  build_dependencies: PARTIAL
+  kafka: PLANNED
+  jpa_database: PLANNED
+  grpc: PLANNED
+  graphql: PLANNED
+  soap: PLANNED
+  messaging_other: PLANNED
+  sql: PLANNED
+  batch: PLANNED
+  security: PLANNED
+  transactions: PLANNED
+  resilience: PLANNED
+  cache: PLANNED
+  observability: PLANNED
+  integrations: PLANNED
+entity_types:
+  - Service
+  - Flow
+  - Domain
+  - Integration
+  - API
+  - Database
+  - Data Asset
+  - Event
+  - Queue
+  - Job
+  - Business Rule
+  - External System
+  - Custom

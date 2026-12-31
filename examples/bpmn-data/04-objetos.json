@@ -1,0 +1,148 @@
+{
+  "schema_version": 2,
+  "id": "04-objetos",
+  "name": "Emisión de un certificado",
+  "participants": [
+    {
+      "id": "P",
+      "name": "Certificados"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E1",
+      "source": "Caso sintético de demostración · Emisión de un certificado",
+      "status": "INFERRED"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "init",
+      "type": "start",
+      "participant_id": "P",
+      "name": "Solicitud recibida",
+      "evidence_ids": [
+        "E1"
+      ]
+    },
+    {
+      "id": "read",
+      "type": "serviceTask",
+      "participant_id": "P",
+      "name": "Preparar borrador",
+      "evidence_ids": [
+        "E1"
+      ]
+    },
+    {
+      "id": "sign",
+      "type": "userTask",
+      "participant_id": "P",
+      "name": "Firmar certificado",
+      "evidence_ids": [
+        "E1"
+      ]
+    },
+    {
+      "id": "end",
+      "type": "end",
+      "participant_id": "P",
+      "name": "Certificado emitido",
+      "evidence_ids": [
+        "E1"
+      ]
+    }
+  ],
+  "sequence_flows": [
+    {
+      "id": "to_read",
+      "source_id": "init",
+      "target_id": "read",
+      "evidence_ids": [
+        "E1"
+      ]
+    },
+    {
+      "id": "to_sign",
+      "source_id": "read",
+      "target_id": "sign",
+      "evidence_ids": [
+        "E1"
+      ]
+    },
+    {
+      "id": "to_end",
+      "source_id": "sign",
+      "target_id": "end",
+      "evidence_ids": [
+        "E1"
+      ]
+    }
+  ],
+  "message_flows": [],
+  "data_references": [
+    {
+      "id": "request",
+      "type": "dataObject",
+      "name": "Solicitud de certificado",
+      "evidence_ids": [
+        "E1"
+      ]
+    },
+    {
+      "id": "draft",
+      "type": "dataObject",
+      "name": "Borrador",
+      "evidence_ids": [
+        "E1"
+      ]
+    },
+    {
+      "id": "result",
+      "type": "dataObject",
+      "name": "Certificado firmado",
+      "evidence_ids": [
+        "E1"
+      ]
+    }
+  ],
+  "data_links": [
+    {
+      "id": "request_input",
+      "data_id": "request",
+      "activity_id": "read",
+      "direction": "input",
+      "evidence_ids": [
+        "E1"
+      ]
+    },
+    {
+      "id": "draft_input",
+      "data_id": "draft",
+      "activity_id": "sign",
+      "direction": "input",
+      "evidence_ids": [
+        "E1"
+      ]
+    },
+    {
+      "id": "draft_output",
+      "data_id": "draft",
+      "activity_id": "read",
+      "direction": "output",
+      "evidence_ids": [
+        "E1"
+      ]
+    },
+    {
+      "id": "result_output",
+      "data_id": "result",
+      "activity_id": "sign",
+      "direction": "output",
+      "evidence_ids": [
+        "E1"
+      ]
+    }
+  ],
+  "annotations": []
+}

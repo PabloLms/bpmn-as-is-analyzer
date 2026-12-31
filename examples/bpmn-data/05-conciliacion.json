@@ -1,0 +1,212 @@
+{
+  "schema_version": 2,
+  "id": "05-conciliacion",
+  "name": "Conciliación de un inventario",
+  "participants": [
+    {
+      "id": "P",
+      "name": "Conciliación diaria"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E1",
+      "source": "Caso sintético de demostración · Conciliación de un inventario",
+      "status": "INFERRED"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "init",
+      "type": "start",
+      "participant_id": "P",
+      "name": "Cierre diario",
+      "evidence_ids": [
+        "E1"
+      ]
+    },
+    {
+      "id": "match",
+      "type": "subProcess",
+      "participant_id": "P",
+      "name": "Conciliar registros",
+      "evidence_ids": [
+        "E1"
+      ]
+    },
+    {
+      "id": "issue",
+      "type": "serviceTask",
+      "participant_id": "P",
+      "name": "Emitir informe",
+      "evidence_ids": [
+        "E1"
+      ]
+    },
+    {
+      "id": "end",
+      "type": "end",
+      "participant_id": "P",
+      "name": "Informe disponible",
+      "evidence_ids": [
+        "E1"
+      ]
+    },
+    {
+      "id": "enter",
+      "type": "start",
+      "participant_id": "P",
+      "name": "Iniciar cotejo",
+      "evidence_ids": [
+        "E1"
+      ],
+      "parent_id": "match"
+    },
+    {
+      "id": "fetch",
+      "type": "serviceTask",
+      "participant_id": "P",
+      "name": "Consultar apuntes",
+      "evidence_ids": [
+        "E1"
+      ],
+      "parent_id": "match"
+    },
+    {
+      "id": "compare",
+      "type": "serviceTask",
+      "participant_id": "P",
+      "name": "Comparar cantidades y referencias",
+      "evidence_ids": [
+        "E1"
+      ],
+      "parent_id": "match"
+    },
+    {
+      "id": "exit",
+      "type": "end",
+      "participant_id": "P",
+      "name": "Cotejo finalizado",
+      "evidence_ids": [
+        "E1"
+      ],
+      "parent_id": "match"
+    }
+  ],
+  "sequence_flows": [
+    {
+      "id": "to_match",
+      "source_id": "init",
+      "target_id": "match",
+      "evidence_ids": [
+        "E1"
+      ]
+    },
+    {
+      "id": "to_issue",
+      "source_id": "match",
+      "target_id": "issue",
+      "evidence_ids": [
+        "E1"
+      ]
+    },
+    {
+      "id": "to_end",
+      "source_id": "issue",
+      "target_id": "end",
+      "evidence_ids": [
+        "E1"
+      ]
+    },
+    {
+      "id": "to_fetch",
+      "source_id": "enter",
+      "target_id": "fetch",
+      "evidence_ids": [
+        "E1"
+      ]
+    },
+    {
+      "id": "to_compare",
+      "source_id": "fetch",
+      "target_id": "compare",
+      "evidence_ids": [
+        "E1"
+      ]
+    },
+    {
+      "id": "to_exit",
+      "source_id": "compare",
+      "target_id": "exit",
+      "evidence_ids": [
+        "E1"
+      ]
+    }
+  ],
+  "message_flows": [],
+  "data_references": [
+    {
+      "id": "registry",
+      "type": "dataStore",
+      "name": "BD del registro diario",
+      "evidence_ids": [
+        "E1"
+      ]
+    },
+    {
+      "id": "statement",
+      "type": "dataObject",
+      "name": "Inventario de almacén",
+      "evidence_ids": [
+        "E1"
+      ]
+    },
+    {
+      "id": "result",
+      "type": "dataObject",
+      "name": "Informe de diferencias",
+      "evidence_ids": [
+        "E1"
+      ]
+    }
+  ],
+  "data_links": [
+    {
+      "id": "registry_input",
+      "data_id": "registry",
+      "activity_id": "fetch",
+      "direction": "input",
+      "evidence_ids": [
+        "E1"
+      ]
+    },
+    {
+      "id": "statement_input",
+      "data_id": "statement",
+      "activity_id": "match",
+      "direction": "input",
+      "evidence_ids": [
+        "E1"
+      ]
+    },
+    {
+      "id": "result_output",
+      "data_id": "result",
+      "activity_id": "issue",
+      "direction": "output",
+      "evidence_ids": [
+        "E1"
+      ]
+    }
+  ],
+  "annotations": [
+    {
+      "id": "note_compare",
+      "node_id": "compare",
+      "text": "Las diferencias quedan pendientes de revisión. El cotejo no modifica el registro diario.",
+      "evidence_ids": [
+        "E1"
+      ]
+    }
+  ]
+}

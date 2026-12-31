@@ -1,0 +1,14 @@
+orientation: horizontal
+participant:
+  x: 100
+  y: 100
+  lane_height: 120
+nodes:
+  start_x: 130
+  gap: 180
+  task_width: 120
+  task_height: 80
+  event_size: 36
+  task_y: 120
+  event_y: 142
+  horizontal_margin: 80

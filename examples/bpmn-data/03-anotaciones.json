@@ -1,0 +1,103 @@
+{
+  "schema_version": 2,
+  "id": "03-anotaciones",
+  "name": "Revisión manual de alertas",
+  "participants": [
+    {
+      "id": "P",
+      "name": "Control de alertas"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E1",
+      "source": "Caso sintético de demostración · Revisión manual de alertas",
+      "status": "INFERRED"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "init",
+      "type": "start",
+      "participant_id": "P",
+      "name": "Alerta recibida",
+      "evidence_ids": [
+        "E1"
+      ]
+    },
+    {
+      "id": "review",
+      "type": "userTask",
+      "participant_id": "P",
+      "name": "Revisar coincidencias",
+      "evidence_ids": [
+        "E1"
+      ]
+    },
+    {
+      "id": "report",
+      "type": "serviceTask",
+      "participant_id": "P",
+      "name": "Registrar dictamen",
+      "evidence_ids": [
+        "E1"
+      ]
+    },
+    {
+      "id": "end",
+      "type": "end",
+      "participant_id": "P",
+      "name": "Revisión registrada",
+      "evidence_ids": [
+        "E1"
+      ]
+    }
+  ],
+  "sequence_flows": [
+    {
+      "id": "to_review",
+      "source_id": "init",
+      "target_id": "review",
+      "evidence_ids": [
+        "E1"
+      ]
+    },
+    {
+      "id": "to_report",
+      "source_id": "review",
+      "target_id": "report",
+      "evidence_ids": [
+        "E1"
+      ]
+    },
+    {
+      "id": "to_end",
+      "source_id": "report",
+      "target_id": "end",
+      "evidence_ids": [
+        "E1"
+      ]
+    }
+  ],
+  "message_flows": [],
+  "data_references": [],
+  "data_links": [],
+  "annotations": [
+    {
+      "id": "note_review",
+      "node_id": "review",
+      "text": "El analista compara el código y la versión con la ficha del producto.",
+      "evidence_ids": [
+        "E1"
+      ]
+    },
+    {
+      "id": "note_report",
+      "node_id": "report",
+      "text": "El registro conserva el motivo del dictamen y la hora de revisión.",
+      "evidence_ids": [
+        "E1"
+      ]
+    }
+  ]
+}

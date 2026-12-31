@@ -1,0 +1,150 @@
+{
+  "schema_version": 2,
+  "id": "02-subproceso",
+  "name": "Validación de una solicitud",
+  "participants": [
+    {
+      "id": "P",
+      "name": "Solicitudes"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E1",
+      "source": "Caso sintético de demostración · Validación de una solicitud",
+      "status": "INFERRED"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "init",
+      "type": "start",
+      "participant_id": "P",
+      "name": "Orden recibida",
+      "evidence_ids": [
+        "E1"
+      ]
+    },
+    {
+      "id": "checks",
+      "type": "subProcess",
+      "participant_id": "P",
+      "name": "Validar la orden",
+      "evidence_ids": [
+        "E1"
+      ]
+    },
+    {
+      "id": "accept",
+      "type": "userTask",
+      "participant_id": "P",
+      "name": "Confirmar solicitud",
+      "evidence_ids": [
+        "E1"
+      ]
+    },
+    {
+      "id": "end",
+      "type": "end",
+      "participant_id": "P",
+      "name": "Orden confirmada",
+      "evidence_ids": [
+        "E1"
+      ]
+    },
+    {
+      "id": "enter",
+      "type": "start",
+      "participant_id": "P",
+      "name": "Inicio de revisión",
+      "evidence_ids": [
+        "E1"
+      ],
+      "parent_id": "checks"
+    },
+    {
+      "id": "identity",
+      "type": "serviceTask",
+      "participant_id": "P",
+      "name": "Verificar requisitos",
+      "evidence_ids": [
+        "E1"
+      ],
+      "parent_id": "checks"
+    },
+    {
+      "id": "limits",
+      "type": "serviceTask",
+      "participant_id": "P",
+      "name": "Comprobar capacidad diaria",
+      "evidence_ids": [
+        "E1"
+      ],
+      "parent_id": "checks"
+    },
+    {
+      "id": "exit",
+      "type": "end",
+      "participant_id": "P",
+      "name": "Revisión finalizada",
+      "evidence_ids": [
+        "E1"
+      ],
+      "parent_id": "checks"
+    }
+  ],
+  "sequence_flows": [
+    {
+      "id": "to_checks",
+      "source_id": "init",
+      "target_id": "checks",
+      "evidence_ids": [
+        "E1"
+      ]
+    },
+    {
+      "id": "to_accept",
+      "source_id": "checks",
+      "target_id": "accept",
+      "evidence_ids": [
+        "E1"
+      ]
+    },
+    {
+      "id": "to_end",
+      "source_id": "accept",
+      "target_id": "end",
+      "evidence_ids": [
+        "E1"
+      ]
+    },
+    {
+      "id": "to_identity",
+      "source_id": "enter",
+      "target_id": "identity",
+      "evidence_ids": [
+        "E1"
+      ]
+    },
+    {
+      "id": "to_limits",
+      "source_id": "identity",
+      "target_id": "limits",
+      "evidence_ids": [
+        "E1"
+      ]
+    },
+    {
+      "id": "to_exit",
+      "source_id": "limits",
+      "target_id": "exit",
+      "evidence_ids": [
+        "E1"
+      ]
+    }
+  ],
+  "message_flows": [],
+  "data_references": [],
+  "data_links": [],
+  "annotations": []
+}
